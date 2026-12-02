@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ödev Takip - Öğretmen Asistanı</title>
+
+  <!-- iOS PWA / Ana Ekrana Ekle Ayarları -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Ödev Takip" />
+  <meta name="theme-color" content="#F2F2F7" />
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --ios-bg: #F2F2F7;
+      --ios-card: #FFFFFF;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--ios-bg);
+      color: #1C1C1E;
+      overscroll-behavior-y: none;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(82px + var(--safe-bottom));
+    }
+
+    /* iOS Buzlu Cam Efekti */
+    .ios-header-blur {
+      background: rgba(242, 242, 247, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding-top: max(10px, var(--safe-top));
+    }
+
+    .ios-tab-blur {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding-bottom: max(8px, var(--safe-bottom));
+    }
+
+    /* iOS Kart Stili */
+    .ios-card {
+      background: var(--ios-card);
+      border-radius: 18px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.035);
+    }
+
+    /* Dokunma Animasyonu */
+    .tap-scale {
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .tap-scale:active {
+      transform: scale(0.96);
+    }
+
+    /* Yatay Kaydırma Çubuğu Gizleme */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Alt Modal Kayma Animasyonu */
+    @keyframes slideUp {
+      from {
+        transform: translateY(100%);
+        opacity: 0.7;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+    .modal-sheet {
+      animation: slideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      padding-bottom: max(16px, var(--safe-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- Üst Başlık Çubuğu (iOS Navigation Bar) -->
+  <header class="sticky top-0 z-30 ios-header-blur border-b border-gray-200/70">
+    <div class="max-w-xl mx-auto px-4 pb-3 flex items-center justify-between gap-2">
+      <div>
+        <p id="header-subtitle" class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Öğretmen Asistanı</p>
+        <h1 id="header-title" class="text-2xl font-extrabold tracking-tight text-gray-900">Ödevler</h1>
+      </div>
+      <div id="header-action-area" class="flex items-center gap-2"></div>
+    </div>
+  </header>
+
+  <!-- Ana İçerik Alanı -->
+  <main id="app-content" class="max-w-xl mx-auto px-4 pt-3.5 pb-6 space-y-4"></main>
+
+  <!-- Bildirim Toast Mesajı -->
+  <div id="toast-container" class="fixed top-4 inset-x-4 z-50 flex flex-col items-center pointer-events-none space-y-2"></div>
+
+  <!-- Genel Modal Katmanı -->
+  <div id="modal-backdrop" class="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] hidden flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="handleBackdropClick(event)">
+    <div id="modal-container" class="modal-sheet bg-[#F2F2F7] w-full max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Modal içeriği dinamik yüklenir -->
+    </div>
+  </div>
+
+  <!-- Alt Sekme Menüsü (iOS 4'lü Tab Bar) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 ios-tab-blur border-t border-gray-200/80">
+    <div class="max-w-xl mx-auto grid grid-cols-4 pt-2 px-1">
+      <button onclick="switchTab('assignments')" id="tab-assignments" class="flex flex-col items-center justify-center gap-1 py-1 text-blue-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span class="text-[10px] font-semibold">Ödevler</span>
+      </button>
+
+      <button onclick="switchTab('check')" id="tab-check" class="flex flex-col items-center justify-center gap-1 py-1 text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-[10px] font-semibold">Kontrol</span>
+      </button>
+
+      <button onclick="switchTab('students')" id="tab-students" class="flex flex-col items-center justify-center gap-1 py-1 text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+        <span class="text-[10px] font-semibold">Öğrenciler</span>
+      </button>
+
+      <button onclick="switchTab('reports')" id="tab-reports" class="flex flex-col items-center justify-center gap-1 py-1 text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span class="text-[10px] font-semibold">Rapor & Yedek</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    /**
+     * 1. SABİTLER VE 5 ÖDEV KONTROL DURUMU TANIMLARI
+     * Durum kodları:
+     * - 'done'    : Yaptı (Yeşil)
+     * - 'late'    : Geç Yaptı (Mavi/Turkuaz)
+     * - 'partial' : Eksik (Turuncu/Amber)
+     * - 'missed'  : Yapmadı (Kırmızı)
+     * - 'absent'  : Gelmedi (Mor/Gri-Mor)
+     */
+    const STORAGE_KEY = 'odev_takip_ios_v2';
+
+    const STATUS_CONFIG = [
+      {
+        key: 'done',
+        label: 'Yaptı',
+        shortLabel: 'Yaptı',
+        activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+        inactiveClass: 'bg-emerald-50/70 text-emerald-700 border-emerald-200/80 hover:bg-emerald-100',
+        badgeClass: 'bg-emerald-100 text-emerald-800',
+        barColor: 'bg-emerald-500',
+        textColor: 'text-emerald-600',
+        boxBg: 'bg-emerald-50',
+        icon: `<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+      },
+      {
+        key: 'late',
+        label: 'Geç Yaptı',
+        shortLabel: 'Geç Yaptı',
+        activeClass: 'bg-sky-600 text-white border-sky-600 shadow-sm',
+        inactiveClass: 'bg-sky-50/70 text-sky-700 border-sky-200/80 hover:bg-sky-100',
+        badgeClass: 'bg-sky-100 text-sky-800',
+        barColor: 'bg-sky-500',
+        textColor: 'text-sky-600',
+        boxBg: 'bg-sky-50',
+        icon: `<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+      },
+      {
+        key: 'partial',
+        label: 'Eksik',
+        shortLabel: 'Eksik',
+        activeClass: 'bg-amber-500 text-white border-amber-500 shadow-sm',
+        inactiveClass: 'bg-amber-50/80 text-amber-700 border-amber-200/80 hover:bg-amber-100',
+        badgeClass: 'bg-amber-100 text-amber-800',
+        barColor: 'bg-amber-400',
+        textColor: 'text-amber-600',
+        boxBg: 'bg-amber-50',
+        icon: `<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>`
+      },
+      {
+        key: 'missed',
+        label: 'Yapmadı',
+        shortLabel: 'Yapmadı',
+        activeClass: 'bg-rose-600 text-white border-rose-600 shadow-sm',
+        inactiveClass: 'bg-rose-50/75 text-rose-700 border-rose-200/80 hover:bg-rose-100',
+        badgeClass: 'bg-rose-100 text-rose-800',
+        barColor: 'bg-rose-500',
+        textColor: 'text-rose-600',
+        boxBg: 'bg-rose-50',
+        icon: `<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`
+      },
+      {
+        key: 'absent',
+        label: 'Gelmedi',
+        shortLabel: 'Gelmedi',
+        activeClass: 'bg-purple-600 text-white border-purple-600 shadow-sm',
+        inactiveClass: 'bg-purple-50/75 text-purple-700 border-purple-200/80 hover:bg-purple-100',
+        badgeClass: 'bg-purple-100 text-purple-800',
+        barColor: 'bg-purple-500',
+        textColor: 'text-purple-600',
+        boxBg: 'bg-purple-50',
+        icon: `<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zm12-2h-6"/></svg>`
+      }
+    ];
+
+    /**
+     * 2. UYGULAMA DURUMU (STATE) VE LOCALSTORAGE YÖNETİMİ
+     */
+    let state = {
+      classes: [],       // { id, name }
+      students: [],      // { id, classId, name, number, note }
+      assignments: [],   // { id, classId, title, description, dueDate, notifyTime, createdAt, records: { [studentId]: { status, note } } }
+      activeTab: 'assignments',
+      selectedClassFilter: 'all',
+      selectedStudentClassId: null,
+      selectedCheckAssignmentId: null,
+      checkSearchQuery: '',
+      studentSearchQuery: '',
+      reportClassFilter: 'all'
+    };
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    function getRelativeDateStr(dayOffset = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatTurkishDate(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+      const days = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+
+      const todayStr = getRelativeDateStr(0);
+      const tomorrowStr = getRelativeDateStr(1);
+      const yesterdayStr = getRelativeDateStr(-1);
+
+      let prefix = '';
+      if (dateStr === todayStr) prefix = 'Bugün • ';
+      else if (dateStr === tomorrowStr) prefix = 'Yarın • ';
+      else if (dateStr === yesterdayStr) prefix = 'Dün • ';
+
+      return `${prefix}${d} ${months[m - 1]} ${days[dateObj.getDay()]}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Başlangıç örnek verileri (İlk açılışta boş kalmaması için)
+    function seedInitialData() {
+      const classId = 'cls_6a';
+      state.classes = [{ id: classId, name: '6-A' }];
+
+      state.students = [
+        { id: 'stu_1', classId, name: 'Ahmet Yılmaz', number: '104', note: 'Veli Tel: 0532 111 22 33' },
+        { id: 'stu_2', classId, name: 'Zeynep Kaya', number: '112', note: 'Sınıf başkanı' },
+        { id: 'stu_3', classId, name: 'Elif Demir', number: '118', note: 'Ek okuma çalışması önerildi' },
+        { id: 'stu_4', classId, name: 'Kerem Şahin', number: '125', note: '' },
+        { id: 'stu_5', classId, name: 'Defne Çelik', number: '131', note: 'Veli Tel: 0544 333 44 55' },
+        { id: 'stu_6', classId, name: 'Mert Arslan', number: '142', note: 'Ödev takibi hassas' }
+      ];
+
+      state.assignments = [
+        {
+          id: 'asg_1',
+          classId,
+          title: 'Kesirler Çalışma Kağıdı (Sayfa 42-45)',
+          description: 'Tüm işlemler deftere adım adım yazılacak.',
+          dueDate: getRelativeDateStr(0),
+          notifyTime: '07:30',
+          createdAt: new Date().toISOString(),
+          records: {
+            stu_1: { status: 'done', note: '' },
+            stu_2: { status: 'late', note: '1 gün gecikmeli getirdi' },
+            stu_3: { status: 'partial', note: 'Son sayfa boş bırakılmış' },
+            stu_4: { status: 'missed', note: 'Defterini evde unutmuş' },
+            stu_5: { status: 'absent', note: 'Raporlu' },
+            stu_6: { status: null, note: '' }
+          }
+        },
+        {
+          id: 'asg_2',
+          classId,
+          title: 'Paragraf Analizi Testi (20 Soru)',
+          description: 'Yanlış yapılan soruların çözümleri incelenecek.',
+          dueDate: getRelativeDateStr(2),
+          notifyTime: '07:30',
+          createdAt: new Date().toISOString(),
+          records: {}
+        }
+      ];
+
+      state.selectedStudentClassId = classId;
+      state.selectedCheckAssignmentId = 'asg_1';
+      saveState();
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          // Önceki v1 sürümünden veri varsa aktar
+          const legacyRaw = localStorage.getItem('odev_takip_app_v1');
+          if (legacyRaw) {
+            const parsedLegacy = JSON.parse(legacyRaw);
+            state.classes = Array.isArray(parsedLegacy.classes) ? parsedLegacy.classes : [];
+            state.students = Array.isArray(parsedLegacy.students) ? parsedLegacy.students : [];
+            state.assignments = Array.isArray(parsedLegacy.assignments) ? parsedLegacy.assignments : [];
+            saveState();
+          } else {
+            seedInitialData();
+          }
+        } else {
+          const parsed = JSON.parse(raw);
+          state.classes = Array.isArray(parsed.classes) ? parsed.classes : [];
+          state.students = Array.isArray(parsed.students) ? parsed.students : [];
+          state.assignments = Array.isArray(parsed.assignments) ? parsed.assignments : [];
+        }
+      } catch (err) {
+        console.error('Veri yüklenirken hata:', err);
+        seedInitialData();
+      }
+
+      if (state.classes.length > 0 && !state.selectedStudentClassId) {
+        state.selectedStudentClassId = state.classes[0].id;
+      }
+      if (state.assignments.length > 0 && !state.selectedCheckAssignmentId) {
+        state.selectedCheckAssignmentId = state.assignments[0].id;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          classes: state.classes,
+          students: state.students,
+          assignments: state.assignments
+        }));
+      } catch (err) {
+        showToast('Veriler kaydedilirken bir sorun oluştu.', 'error');
+      }
+    }
+
+    /**
+     * 3. BİLDİRİM TOAST VE PANO KOPYALAMA YARDIMCILARI
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-gray-900/95 text-white'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-full text-xs font-semibold shadow-lg transition-all duration-300 transform translate-y-0 opacity-100`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ödev raporu panoya kopyalandı!', 'success');
+      } catch (err) {
+        showToast('Kopyalama başarısız oldu.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /**
+     * 4. TESLİM GÜNÜ SABAH BİLDİRİMİ (.ICS TAKVİM ENTEGRASYONU)
+     */
+    function downloadMorningAlarmICS(assignmentId) {
+      const asg = state.assignments.find(a => a.id === assignmentId);
+      if (!asg) return;
+
+      const cls = state.classes.find(c => c.id === asg.classId);
+      const className = cls ? cls.name : 'Sınıf';
+      const [year, month, day] = asg.dueDate.split('-');
+      const [hour, minute] = (asg.notifyTime || '07:30').split(':');
+
+      const startStamp = `${year}${month}${day}T${hour}${minute}00`;
+      const endHour = String(Math.min(23, Number(hour) + 1)).padStart(2, '0');
+      const endStamp = `${year}${month}${day}T${endHour}${minute}00`;
+      const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+      const summary = `Ödev Kontrolü: [${className}] ${asg.title}`;
+      const description = `${className} sınıfı için verilen "${asg.title}" ödevinin bugün teslim ve kontrol günüdür.${asg.description ? ' Açıklama: ' + asg.description : ''}`;
+
+      const icsLines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//OdevTakip//OgretmenAsistani//TR',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        'BEGIN:VEVENT',
+        `UID:${asg.id}@odevtakip.local`,
+        `DTSTAMP:${nowStamp}`,
+        `DTSTART:${startStamp}`,
+        `DTEND:${endStamp}`,
+        `SUMMARY:${summary}`,
+        `DESCRIPTION:${description}`,
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${summary}`,
+        'TRIGGER:-PT15M',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${summary}`,
+        'TRIGGER:PT0M',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsLines], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Odev_Bildirimi_${className.replace(/\s+/g, '_')}_${asg.dueDate}.ics`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`${asg.notifyTime || '07:30'} sabah bildirimi indirildi! Takvim'de "Ekle"ye dokunun.`, 'success');
+    }
+
+    /**
+     * 5. ÖDEV DURUM SAYIM YARDIMCILARI (5 SEÇENEK)
+     */
+    function getAssignmentStats(asg) {
+      const classStudents = state.students.filter(s => s.classId === asg.classId);
+      const counts = {
+        done: 0,
+        late: 0,
+        partial: 0,
+        missed: 0,
+        absent: 0,
+        unchecked: 0,
+        total: classStudents.length
+      };
+
+      classStudents.forEach(s => {
+        const st = asg.records?.[s.id]?.status;
+        if (st && counts.hasOwnProperty(st)) {
+          counts[st]++;
+        } else {
+          counts.unchecked++;
+        }
+      });
+
+      return counts;
+    }
+
+    function getStudentStats(studentId, classId) {
+      const classAssignments = state.assignments.filter(a => a.classId === classId);
+      const counts = {
+        done: 0,
+        late: 0,
+        partial: 0,
+        missed: 0,
+        absent: 0,
+        total: classAssignments.length
+      };
+
+      classAssignments.forEach(a => {
+        const st = a.records?.[studentId]?.status;
+        if (st && counts.hasOwnProperty(st)) {
+          counts[st]++;
+        }
+      });
+
+      return counts;
+    }
+
+    /**
+     * 6. SEKME YÖNETİMİ VE ANA RENDER
+     */
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+
+      ['assignments', 'check', 'students', 'reports'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (!btn) return;
+        if (t === tabName) {
+          btn.classList.remove('text-gray-400', 'hover:text-gray-600');
+          btn.classList.add('text-blue-600');
+        } else {
+          btn.classList.remove('text-blue-600');
+          btn.classList.add('text-gray-400', 'hover:text-gray-600');
+        }
+      });
+
+      renderApp();
+    }
+
+    function renderApp() {
+      const titleEl = document.getElementById('header-title');
+      const subtitleEl = document.getElementById('header-subtitle');
+      const actionArea = document.getElementById('header-action-area');
+      const contentEl = document.getElementById('app-content');
+
+      if (state.activeTab === 'assignments') {
+        subtitleEl.textContent = formatTurkishDate(getRelativeDateStr(0)).split('•')[1]?.trim() || 'Ödev Yönetimi';
+        titleEl.textContent = 'Ödevler';
+        actionArea.innerHTML = `
+          <button onclick="openNewAssignmentModal()" class="tap-scale inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-3.5 py-2 rounded-full shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>Ödev Ver</span>
+          </button>
+        `;
+        contentEl.innerHTML = renderAssignmentsView();
+      } else if (state.activeTab === 'check') {
+        subtitleEl.textContent = '5 Durumlu Hızlı Değerlendirme';
+        titleEl.textContent = 'Ödev Kontrolü';
+        actionArea.innerHTML = `
+          <button onclick="openNewAssignmentModal()" class="tap-scale inline-flex items-center gap-1 text-blue-600 bg-blue-50 hover:bg-blue-100 text-xs font-bold px-3 py-2 rounded-full">
+            <span>+ Yeni Ödev</span>
+          </button>
+        `;
+        contentEl.innerHTML = renderCheckTabView();
+      } else if (state.activeTab === 'students') {
+        subtitleEl.textContent = `${state.classes.length} Sınıf • ${state.students.length} Öğrenci`;
+        titleEl.textContent = 'Öğrenciler';
+        actionArea.innerHTML = `
+          <button onclick="openAddClassModal()" class="tap-scale inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-3.5 py-2 rounded-full shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>Sınıf Ekle</span>
+          </button>
+        `;
+        contentEl.innerHTML = renderStudentsView();
+      } else if (state.activeTab === 'reports') {
+        subtitleEl.textContent = 'Analiz & Veri Güvenliği';
+        titleEl.textContent = 'Rapor & Yedek';
+        actionArea.innerHTML = `
+          <button onclick="exportCSV()" class="tap-scale inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-full shadow-sm">
+            <span>CSV İndir</span>
+          </button>
+        `;
+        contentEl.innerHTML = renderReportsView();
+      }
+    }
+
+    /**
+     * 7. SEKME 1: ÖDEVLER GÖRÜNÜMÜ
+     */
+    function renderAssignmentsView() {
+      let filterBar = `<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">`;
+      filterBar += `
+        <button onclick="setAssignmentClassFilter('all')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${state.selectedClassFilter === 'all' ? 'bg-gray-900 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200'}">
+          Tüm Sınıflar (${state.assignments.length})
+        </button>
+      `;
+      state.classes.forEach(cls => {
+        const count = state.assignments.filter(a => a.classId === cls.id).length;
+        const active = state.selectedClassFilter === cls.id;
+        filterBar += `
+          <button onclick="setAssignmentClassFilter('${cls.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${active ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200'}">
+            ${escapeHtml(cls.name)} (${count})
+          </button>
+        `;
+      });
+      filterBar += `</div>`;
+
+      const filtered = state.selectedClassFilter === 'all'
+        ? state.assignments
+        : state.assignments.filter(a => a.classId === state.selectedClassFilter);
+
+      if (filtered.length === 0) {
+        return `
+          ${filterBar}
+          <div class="ios-card p-8 text-center space-y-3">
+            <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto text-2xl">📚</div>
+            <h3 class="text-base font-bold text-gray-900">Henüz kayıtlı ödev yok</h3>
+            <p class="text-sm text-gray-500 max-w-xs mx-auto">Yeni bir ödev ekleyerek teslim günü sabah erken saatte bildirim alabilir ve öğrencilerinizi 5 seçenekle kontrol edebilirsiniz.</p>
+            <button onclick="openNewAssignmentModal()" class="tap-scale mt-2 inline-flex items-center gap-1.5 bg-blue-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl">
+              İlk Ödevi Oluştur
+            </button>
+          </div>
+        `;
+      }
+
+      const todayStr = getRelativeDateStr(0);
+      const sorted = [...filtered].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+      const cardsHtml = sorted.map(asg => {
+        const cls = state.classes.find(c => c.id === asg.classId);
+        const stats = getAssignmentStats(asg);
+        const total = stats.total || 1;
+        const isToday = asg.dueDate === todayStr;
+        const isPast = asg.dueDate < todayStr;
+
+        const dateBadgeClass = isToday
+          ? 'bg-amber-100 text-amber-800 border border-amber-200'
+          : isPast
+            ? 'bg-gray-100 text-gray-600'
+            : 'bg-blue-50 text-blue-700';
+
+        // 5 durumun mini ilerleme çubuğu yüzdeleri
+        const barSegments = STATUS_CONFIG.map(cfg => {
+          const pct = (stats[cfg.key] / total) * 100;
+          return pct > 0 ? `<div class="${cfg.barColor} h-full" style="width:${pct}%"></div>` : '';
+        }).join('');
+
+        return `
+          <div class="ios-card ${isToday ? 'ring-2 ring-amber-400/70' : ''} overflow-hidden">
+            <div onclick="goToCheckAssignment('${asg.id}')" class="p-4 cursor-pointer active:bg-gray-50 transition-colors">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700">
+                    ${cls ? escapeHtml(cls.name) : 'Sınıf Silinmiş'}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold ${dateBadgeClass}">
+                    ${formatTurkishDate(asg.dueDate)}
+                  </span>
+                </div>
+                <button onclick="event.stopPropagation(); confirmDeleteAssignment('${asg.id}')" class="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg" title="Ödevi Sil">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+
+              <h3 class="text-base font-bold text-gray-900 leading-snug">${escapeHtml(asg.title)}</h3>
+              ${asg.description ? `<p class="text-xs text-gray-500 mt-1 line-clamp-2">${escapeHtml(asg.description)}</p>` : ''}
+
+              <!-- 5 Durumlu Mini Dağılım Çubuğu -->
+              <div class="mt-3">
+                <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden flex">
+                  ${barSegments}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-[11px] font-semibold">
+                  <span class="text-emerald-600">Yaptı: ${stats.done}</span>
+                  <span class="text-sky-600">Geç: ${stats.late}</span>
+                  <span class="text-amber-600">Eksik: ${stats.partial}</span>
+                  <span class="text-rose-600">Yapmadı: ${stats.missed}</span>
+                  <span class="text-purple-600">Gelmedi: ${stats.absent}</span>
+                  <span class="text-gray-400 ml-auto">Bekleyen: ${stats.unchecked}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kart Alt Hızlı Butonlar -->
+            <div class="bg-gray-50/90 px-3.5 py-2.5 border-t border-gray-100 grid grid-cols-2 gap-2">
+              <button onclick="downloadMorningAlarmICS('${asg.id}')" class="tap-scale flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50">
+                <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                <span class="truncate">Sabah Bildirimi (${asg.notifyTime || '07:30'})</span>
+              </button>
+
+              <button onclick="goToCheckAssignment('${asg.id}')" class="tap-scale flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shadow-sm">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Kontrol Et</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `${filterBar}<div class="space-y-3">${cardsHtml}</div>`;
+    }
+
+    function setAssignmentClassFilter(filter) {
+      state.selectedClassFilter = filter;
+      renderApp();
+    }
+
+    function goToCheckAssignment(assignmentId) {
+      state.selectedCheckAssignmentId = assignmentId;
+      state.checkSearchQuery = '';
+      switchTab('check');
+    }
+
+    /**
+     * 8. SEKME 2: KONTROL EKRANI (5 SEÇENEKLİ DOKUNMATİK BUTON GRUBU)
+     */
+    function renderCheckTabView() {
+      if (state.assignments.length === 0) {
+        return `
+          <div class="ios-card p-8 text-center space-y-3">
+            <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto text-2xl">✅</div>
+            <h3 class="text-base font-bold text-gray-900">Kontrol edilecek ödev yok</h3>
+            <p class="text-sm text-gray-500 max-w-xs mx-auto">Önce bir ödev tanımlayın, ardından bu ekrandan öğrencilerinizi 5 seçenekle işaretleyin.</p>
+            <button onclick="openNewAssignmentModal()" class="tap-scale mt-2 inline-flex items-center gap-1.5 bg-blue-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl">
+              Ödev Oluştur
+            </button>
+          </div>
+        `;
+      }
+
+      if (!state.assignments.some(a => a.id === state.selectedCheckAssignmentId)) {
+        state.selectedCheckAssignmentId = state.assignments[0].id;
+      }
+
+      const asg = state.assignments.find(a => a.id === state.selectedCheckAssignmentId);
+      const cls = state.classes.find(c => c.id === asg.classId);
+      const allClassStudents = state.students
+        .filter(s => s.classId === asg.classId)
+        .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+
+      if (!asg.records) asg.records = {};
+
+      const stats = getAssignmentStats(asg);
+      const total = stats.total || 1;
+
+      // Ödev seçici seçenekleri
+      const assignmentOptions = state.assignments.map(item => {
+        const itemCls = state.classes.find(c => c.id === item.classId);
+        const selected = item.id === asg.id ? 'selected' : '';
+        return `<option value="${item.id}" ${selected}>[${itemCls ? escapeHtml(itemCls.name) : 'Sınıf'}] ${escapeHtml(item.title)} (${item.dueDate})</option>`;
+      }).join('');
+
+      // 6'lı özet sayaç kutuları (5 durum + Bekleyen)
+      const summaryBoxes = [
+        ...STATUS_CONFIG.map(cfg => {
+          const count = stats[cfg.key];
+          const pct = stats.total > 0 ? Math.round((count / total) * 100) : 0;
+          return `
+            <div class="${cfg.boxBg} rounded-xl py-1.5 px-1 text-center">
+              <div class="text-sm font-extrabold ${cfg.textColor} leading-tight">${count}</div>
+              <div class="text-[9.5px] font-bold ${cfg.textColor} truncate">${cfg.shortLabel}</div>
+              <div class="text-[9px] text-gray-500 font-medium">%${pct}</div>
+            </div>
+          `;
+        }),
+        `
+          <div class="bg-gray-100 rounded-xl py-1.5 px-1 text-center">
+            <div class="text-sm font-extrabold text-gray-700 leading-tight">${stats.unchecked}</div>
+            <div class="text-[9.5px] font-bold text-gray-600 truncate">Bekleyen</div>
+            <div class="text-[9px] text-gray-500 font-medium">%${stats.total > 0 ? Math.round((stats.unchecked / total) * 100) : 0}</div>
+          </div>
+        `
+      ].join('');
+
+      // Öğrenci listesi filtreleme (İsim / Numara)
+      const q = (state.checkSearchQuery || '').trim().toLocaleLowerCase('tr');
+      const displayedStudents = q
+        ? allClassStudents.filter(s =>
+            s.name.toLocaleLowerCase('tr').includes(q) ||
+            (s.number && s.number.toLocaleLowerCase('tr').includes(q))
+          )
+        : allClassStudents;
+
+      const studentCards = allClassStudents.length === 0
+        ? `<div class="ios-card p-6 text-center text-sm text-gray-500">Bu sınıfta henüz öğrenci kayıtlı değil.</div>`
+        : displayedStudents.length === 0
+          ? `<div class="ios-card p-6 text-center text-xs text-gray-500">"${escapeHtml(state.checkSearchQuery)}" aramasına uygun öğrenci bulunamadı.</div>`
+          : displayedStudents.map(stu => {
+              const rec = asg.records[stu.id] || { status: null, note: '' };
+              const currentStatus = rec.status;
+              const hasNote = rec.note && rec.note.trim().length > 0;
+
+              // 5 sütunlu dokunmatik durum butonları (iPhone 375px-430px uyumlu)
+              const statusButtonsHtml = STATUS_CONFIG.map(cfg => {
+                const isSelected = currentStatus === cfg.key;
+                return `
+                  <button type="button"
+                    onclick="toggleStudentStatus('${asg.id}', '${stu.id}', '${cfg.key}')"
+                    class="tap-scale py-2 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${isSelected ? cfg.activeClass : cfg.inactiveClass}">
+                    ${cfg.icon}
+                    <span class="text-[10px] font-bold leading-none tracking-tight whitespace-nowrap">${cfg.label}</span>
+                  </button>
+                `;
+              }).join('');
+
+              return `
+                <div class="ios-card p-3 border border-gray-100/90 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-8 h-8 rounded-full bg-blue-50 text-blue-700 text-xs font-extrabold flex items-center justify-center shrink-0 border border-blue-100">
+                        ${stu.number ? escapeHtml(stu.number) : escapeHtml(stu.name.charAt(0).toUpperCase())}
+                      </span>
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-gray-900 truncate">${escapeHtml(stu.name)}</p>
+                        ${stu.number ? `<p class="text-[11px] text-gray-400 font-medium">Okul No: ${escapeHtml(stu.number)}</p>` : ''}
+                      </div>
+                    </div>
+
+                    <button type="button" onclick="toggleCheckNoteBox('${stu.id}')"
+                      class="px-2.5 py-1.5 rounded-xl text-[11px] flex items-center gap-1 transition-colors shrink-0 ${hasNote ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200' : 'bg-gray-100/80 text-gray-500 hover:bg-gray-200/70 font-medium'}"
+                      title="Öğrenciye ödev notu ekle">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                      <span>Not</span>
+                    </button>
+                  </div>
+
+                  <!-- 5 Sütunlu Ödev Durum Butonları -->
+                  <div class="grid grid-cols-5 gap-1">
+                    ${statusButtonsHtml}
+                  </div>
+
+                  <!-- İsteğe Bağlı Ödev Notu Alanı -->
+                  <div id="check-note-box-${stu.id}" class="${hasNote ? '' : 'hidden'} pt-0.5">
+                    <input type="text"
+                      value="${escapeHtml(rec.note || '')}"
+                      oninput="updateAssignmentStudentNote('${asg.id}', '${stu.id}', this.value)"
+                      placeholder="Kısa not yazın (örn. Yarın tamamlayacak)..."
+                      class="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-gray-800 focus:outline-none focus:border-blue-500" />
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+      return `
+        <!-- Ödev Seçimi ve Özet Sayaç Çubuğu -->
+        <div class="ios-card p-3.5 space-y-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1">Kontrol Edilen Ödev</label>
+            <select onchange="selectCheckAssignment(this.value)" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-bold text-gray-900 focus:outline-none focus:border-blue-500">
+              ${assignmentOptions}
+            </select>
+          </div>
+
+          <!-- 6 Sütunlu Anlık Durum Özeti -->
+          <div class="grid grid-cols-6 gap-1">
+            ${summaryBoxes}
+          </div>
+
+          <!-- Hızlı Toplu İşlem ve Rapor Kopyalama Butonları -->
+          ${allClassStudents.length > 0 ? `
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="markAllDone('${asg.id}')" class="tap-scale py-2.5 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <span>Tümünü Yaptı İşaretle</span>
+              </button>
+
+              <button type="button" onclick="copyAssignmentSummaryReport('${asg.id}')" class="tap-scale py-2.5 px-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold border border-blue-200 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                <span>Raporu Kopyala</span>
+              </button>
+            </div>
+
+            <!-- İsim / Numara Filtreleme -->
+            <div class="relative">
+              <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+              <input id="check-search-input" type="search" value="${escapeHtml(state.checkSearchQuery)}"
+                oninput="updateCheckSearch(this.value)"
+                placeholder="Listede öğrenci adı veya okul no ara..."
+                class="w-full bg-gray-100/90 border border-transparent focus:bg-white focus:border-blue-500 rounded-xl pl-9 pr-8 py-2 text-xs font-medium text-gray-900 focus:outline-none transition-colors" />
+              ${state.checkSearchQuery ? `
+                <button type="button" onclick="updateCheckSearch('')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold">✕</button>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Öğrenci Kontrol Kartları -->
+        <div class="space-y-2.5">
+          ${studentCards}
+        </div>
+      `;
+    }
+
+    function selectCheckAssignment(assignmentId) {
+      state.selectedCheckAssignmentId = assignmentId;
+      state.checkSearchQuery = '';
+      renderApp();
+    }
+
+    function updateCheckSearch(val) {
+      state.checkSearchQuery = val;
+      renderApp();
+      const input = document.getElementById('check-search-input');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    function toggleStudentStatus(assignmentId, studentId, statusKey) {
+      const asg = state.assignments.find(a => a.id === assignmentId);
+      if (!asg) return;
+      if (!asg.records) asg.records = {};
+
+      const current = asg.records[studentId] || { status: null, note: '' };
+      // Aynı butona tekrar dokunulduğunda seçimi kaldır
+      current.status = current.status === statusKey ? null : statusKey;
+      asg.records[studentId] = current;
+
+      saveState();
+      renderApp();
+    }
+
+    function updateAssignmentStudentNote(assignmentId, studentId, noteVal) {
+      const asg = state.assignments.find(a => a.id === assignmentId);
+      if (!asg) return;
+      if (!asg.records) asg.records = {};
+      if (!asg.records[studentId]) asg.records[studentId] = { status: null, note: '' };
+      asg.records[studentId].note = noteVal;
+      saveState();
+    }
+
+    function toggleCheckNoteBox(studentId) {
+      const box = document.getElementById(`check-note-box-${studentId}`);
+      if (box) {
+        box.classList.toggle('hidden');
+        const input = box.querySelector('input');
+        if (!box.classList.contains('hidden') && input) {
+          input.focus();
+        }
+      }
+    }
+
+    function markAllDone(assignmentId) {
+      const asg = state.assignments.find(a => a.id === assignmentId);
+      if (!asg) return;
+      if (!asg.records) asg.records = {};
+
+      const classStudents = state.students.filter(s => s.classId === asg.classId);
+      classStudents.forEach(s => {
+        const existingNote = asg.records[s.id]?.note || '';
+        asg.records[s.id] = { status: 'done', note: existingNote };
+      });
+
+      saveState();
+      renderApp();
+      showToast('Tüm sınıf "Yaptı" olarak işaretlendi.', 'success');
+    }
+
+    function copyAssignmentSummaryReport(assignmentId) {
+      const asg = state.assignments.find(a => a.id === assignmentId);
+      if (!asg) return;
+      const cls = state.classes.find(c => c.id === asg.classId);
+      const classStudents = state.students
+        .filter(s => s.classId === asg.classId)
+        .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+
+      const stats = getAssignmentStats(asg);
+      const lines = [
+        `📚 ÖDEV KONTROL RAPORU`,
+        `Sınıf: ${cls ? cls.name : '-'}`,
+        `Ödev: ${asg.title}`,
+        `Teslim Tarihi: ${asg.dueDate}`,
+        `--------------------------------`,
+        `✅ Yaptı: ${stats.done} | 🕒 Geç Yaptı: ${stats.late} | 🟠 Eksik: ${stats.partial} | ❌ Yapmadı: ${stats.missed} | 🟣 Gelmedi: ${stats.absent} | ⏳ Bekleyen: ${stats.unchecked}`,
+        `--------------------------------`
+      ];
+
+      STATUS_CONFIG.forEach(cfg => {
+        const groupStudents = classStudents.filter(s => asg.records?.[s.id]?.status === cfg.key);
+        if (groupStudents.length > 0) {
+          lines.push(`\n${cfg.label.toUpperCase()} (${groupStudents.length}):`);
+          groupStudents.forEach(s => {
+            const note = asg.records?.[s.id]?.note;
+            lines.push(`• ${s.number ? `[${s.number}] ` : ''}${s.name}${note ? ` (${note})` : ''}`);
+          });
+        }
+      });
+
+      copyTextToClipboard(lines.join('\n'));
+    }
+
+    /**
+     * 9. SEKME 3: SINIFLAR & ÖĞRENCİLER GÖRÜNÜMÜ (DÜZENLEME & ARAMA ÖZELLİKLİ)
+     */
+    function renderStudentsView() {
+      if (state.classes.length === 0) {
+        return `
+          <div class="ios-card p-8 text-center space-y-3">
+            <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto text-2xl">🏫</div>
+            <h3 class="text-base font-bold text-gray-900">Henüz sınıf oluşturulmadı</h3>
+            <p class="text-sm text-gray-500 max-w-xs mx-auto">Önce bir sınıf oluşturun (örn. 6-A), ardından öğrencilerinizi tek tek veya toplu liste halinde ekleyin.</p>
+            <button onclick="openAddClassModal()" class="tap-scale mt-2 inline-flex items-center gap-1.5 bg-blue-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl">
+              İlk Sınıfı Oluştur
+            </button>
+          </div>
+        `;
+      }
+
+      if (!state.classes.some(c => c.id === state.selectedStudentClassId)) {
+        state.selectedStudentClassId = state.classes[0].id;
+      }
+
+      const activeClass = state.classes.find(c => c.id === state.selectedStudentClassId);
+      const query = (state.studentSearchQuery || '').trim().toLocaleLowerCase('tr');
+
+      const allClassStudents = state.students
+        .filter(s => s.classId === activeClass.id)
+        .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+
+      const filteredStudents = query
+        ? allClassStudents.filter(s =>
+            s.name.toLocaleLowerCase('tr').includes(query) ||
+            (s.number && s.number.toLocaleLowerCase('tr').includes(query)) ||
+            (s.note && s.note.toLocaleLowerCase('tr').includes(query))
+          )
+        : allClassStudents;
+
+      // Sınıf Seçim Sekmeleri
+      let classTabs = `<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">`;
+      state.classes.forEach(cls => {
+        const count = state.students.filter(s => s.classId === cls.id).length;
+        const isSelected = cls.id === activeClass.id;
+        classTabs += `
+          <button onclick="selectStudentClass('${cls.id}')" class="px-4 py-2 rounded-2xl text-sm font-semibold whitespace-nowrap transition-all ${isSelected ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200'}">
+            ${escapeHtml(cls.name)} <span class="opacity-75 text-xs">(${count})</span>
+          </button>
+        `;
+      });
+      classTabs += `</div>`;
+
+      // Sınıf Başlığı + Hızlı Arama Kutusu
+      const classBar = `
+        <div class="ios-card p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-gray-900">${escapeHtml(activeClass.name)} Sınıfı</h2>
+              <p class="text-xs text-gray-500">${allClassStudents.length} kayıtlı öğrenci</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openAddStudentsModal('${activeClass.id}')" class="tap-scale inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-xl">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>Öğrenci Ekle</span>
+              </button>
+              <button onclick="confirmDeleteClass('${activeClass.id}')" class="p-2 text-gray-400 hover:text-rose-600 bg-gray-100 rounded-xl transition-colors" title="Sınıfı Sil">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+          ${allClassStudents.length > 0 ? `
+            <div class="relative">
+              <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+              <input id="student-search-input" type="search" value="${escapeHtml(state.studentSearchQuery)}"
+                oninput="updateStudentSearch(this.value)"
+                placeholder="Ad Soyad, Okul No veya Not içinde ara..."
+                class="w-full bg-gray-100/90 border border-transparent focus:bg-white focus:border-blue-500 rounded-xl pl-9 pr-8 py-2 text-xs font-medium text-gray-900 focus:outline-none transition-colors" />
+              ${state.studentSearchQuery ? `
+                <button onclick="updateStudentSearch('')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold">✕</button>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      if (allClassStudents.length === 0) {
+        return `
+          ${classTabs}
+          ${classBar}
+          <div class="ios-card p-8 text-center space-y-3">
+            <div class="text-3xl">🧑‍🎓</div>
+            <h3 class="text-base font-bold text-gray-900">Bu sınıfta henüz öğrenci yok</h3>
+            <p class="text-xs text-gray-500 max-w-xs mx-auto">Öğrenci listesini tek tek yazabilir veya alt alta kopyalayıp topluca yapıştırabilirsiniz.</p>
+            <button onclick="openAddStudentsModal('${activeClass.id}')" class="tap-scale bg-blue-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+              Öğrenci Ekle
+            </button>
+          </div>
+        `;
+      }
+
+      const listHtml = filteredStudents.length === 0
+        ? `<div class="p-6 text-center text-xs text-gray-500">"${escapeHtml(state.studentSearchQuery)}" aramasına uygun öğrenci bulunamadı.</div>`
+        : filteredStudents.map(stu => {
+            const sStats = getStudentStats(stu.id, activeClass.id);
+
+            return `
+              <div class="p-3.5 flex items-center justify-between gap-2 hover:bg-gray-50/70 transition-colors">
+                <!-- Sol Öğrenci Bilgisi ve 5 Durumlu İstatistik -->
+                <div onclick="openStudentDetailModal('${stu.id}')" class="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer">
+                  <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-100 mt-0.5">
+                    ${stu.number ? escapeHtml(stu.number) : escapeHtml(stu.name.charAt(0).toUpperCase())}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <p class="text-sm font-bold text-gray-900 truncate">${escapeHtml(stu.name)}</p>
+                      ${stu.number ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 shrink-0">#${escapeHtml(stu.number)}</span>` : ''}
+                    </div>
+                    ${stu.note ? `<p class="text-[11px] text-gray-500 truncate mt-0.5">📝 ${escapeHtml(stu.note)}</p>` : ''}
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-semibold mt-1.5">
+                      <span class="text-emerald-600">Yaptı:${sStats.done}</span>
+                      <span class="text-sky-600">Geç:${sStats.late}</span>
+                      <span class="text-amber-600">Eksik:${sStats.partial}</span>
+                      <span class="text-rose-600">Yapmadı:${sStats.missed}</span>
+                      <span class="text-purple-600">Gelmedi:${sStats.absent}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sağ Düzenle ve Sil Butonları -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="openEditStudentModal('${stu.id}')" class="tap-scale p-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 transition-colors" title="Öğrenci Bilgilerini Düzenle" aria-label="Düzenle">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </button>
+                  <button onclick="confirmDeleteStudent('${stu.id}')" class="tap-scale p-2.5 rounded-xl bg-rose-50/80 hover:bg-rose-100 text-rose-600 transition-colors" title="Öğrenciyi Sil" aria-label="Sil">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      return `
+        ${classTabs}
+        ${classBar}
+        <div class="ios-card divide-y divide-gray-100 overflow-hidden">
+          ${listHtml}
+        </div>
+      `;
+    }
+
+    function updateStudentSearch(val) {
+      state.studentSearchQuery = val;
+      renderApp();
+      const input = document.getElementById('student-search-input');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    function selectStudentClass(classId) {
+      state.selectedStudentClassId = classId;
+      state.studentSearchQuery = '';
+      renderApp();
+    }
+
+    /**
+     * 10. SEKME 4: RAPOR & YEDEKLEME GÖRÜNÜMÜ
+     */
+    function renderReportsView() {
+      const filterOptions = [
+        `<option value="all" ${state.reportClassFilter === 'all' ? 'selected' : ''}>Tüm Sınıflar Genel Özeti</option>`,
+        ...state.classes.map(c => `<option value="${c.id}" ${state.reportClassFilter === c.id ? 'selected' : ''}>${escapeHtml(c.name)} Sınıfı Özeti</option>`)
+      ].join('');
+
+      const targetAssignments = state.reportClassFilter === 'all'
+        ? state.assignments
+        : state.assignments.filter(a => a.classId === state.reportClassFilter);
+
+      const totals = { done: 0, late: 0, partial: 0, missed: 0, absent: 0, unchecked: 0 };
+      targetAssignments.forEach(asg => {
+        const s = getAssignmentStats(asg);
+        totals.done += s.done;
+        totals.late += s.late;
+        totals.partial += s.partial;
+        totals.missed += s.missed;
+        totals.absent += s.absent;
+        totals.unchecked += s.unchecked;
+      });
+
+      const grandTotalChecked = totals.done + totals.late + totals.partial + totals.missed + totals.absent;
+      const denom = grandTotalChecked || 1;
+
+      const statCardsHtml = STATUS_CONFIG.map(cfg => {
+        const count = totals[cfg.key];
+        const pct = grandTotalChecked > 0 ? Math.round((count / denom) * 100) : 0;
+        return `
+          <div class="${cfg.boxBg} p-3 rounded-2xl text-center">
+            <div class="text-lg font-extrabold ${cfg.textColor}">${count}</div>
+            <div class="text-[11px] font-bold ${cfg.textColor}">${cfg.label}</div>
+            <div class="text-[10px] text-gray-500 mt-0.5">%${pct}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <!-- Sınıf Bazlı Genel Başarı ve Devamlılık Özeti -->
+        <div class="ios-card p-4 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-gray-900">Genel Performans Özeti</h2>
+              <p class="text-xs text-gray-500">${targetAssignments.length} ödev • ${grandTotalChecked} değerlendirme</p>
+            </div>
+          </div>
+
+          <select onchange="setReportClassFilter(this.value)" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-bold text-gray-900 focus:outline-none focus:border-blue-500">
+            ${filterOptions}
+          </select>
+
+          <div class="grid grid-cols-5 gap-1.5">
+            ${statCardsHtml}
+          </div>
+
+          ${grandTotalChecked > 0 ? `
+            <div class="w-full h-3 bg-gray-100 rounded-full overflow-hidden flex">
+              ${STATUS_CONFIG.map(cfg => {
+                const pct = (totals[cfg.key] / denom) * 100;
+                return pct > 0 ? `<div class="${cfg.barColor} h-full" style="width:${pct}%"></div>` : '';
+              }).join('')}
+            </div>
+          ` : '<p class="text-xs text-gray-400 text-center py-1">Henüz işaretlenmiş ödev kaydı bulunmuyor.</p>'}
+        </div>
+
+        <!-- Raporlama ve Yedekleme İşlemleri -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500 px-1">Dışa Aktar & Yedekle</h3>
+          <div class="ios-card divide-y divide-gray-100 overflow-hidden">
+            <button onclick="exportCSV()" class="w-full p-4 flex items-center justify-between text-left hover:bg-gray-50 active:bg-gray-100 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">CSV</div>
+                <div>
+                  <p class="text-sm font-semibold text-gray-900">Excel / CSV Raporu İndir</p>
+                  <p class="text-xs text-gray-500">Tüm sınıf, öğrenci ve 5 durumlu kontrol tablosu</p>
+                </div>
+              </div>
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+
+            <button onclick="exportJSONBackup()" class="w-full p-4 flex items-center justify-between text-left hover:bg-gray-50 active:bg-gray-100 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">JSON</div>
+                <div>
+                  <p class="text-sm font-semibold text-gray-900">Tam Yedek Al (.json)</p>
+                  <p class="text-xs text-gray-500">Tüm verileri iPhone Dosyalar uygulamasına kaydet</p>
+                </div>
+              </div>
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+
+            <label class="w-full p-4 flex items-center justify-between text-left hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">↑</div>
+                <div>
+                  <p class="text-sm font-semibold text-gray-900">Yedekten Geri Yükle</p>
+                  <p class="text-xs text-gray-500">Daha önce aldığınız .json yedek dosyasını seçin</p>
+                </div>
+              </div>
+              <input type="file" accept=".json,application/json" onchange="importJSONBackup(event)" class="hidden" />
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            </label>
+          </div>
+        </div>
+
+        <!-- iPhone Ana Ekran & Bildirim Rehberi -->
+        <div class="ios-card p-4 space-y-2.5 border border-indigo-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-lg">⏰</div>
+            <div>
+              <h3 class="text-sm font-bold text-gray-900">iPhone Sabah Bildirimi & Ana Ekran</h3>
+              <p class="text-xs text-gray-500">Kesin bildirim ve tam ekran uygulama deneyimi</p>
+            </div>
+          </div>
+          <ol class="text-xs text-gray-600 space-y-1.5 list-decimal list-inside bg-gray-50 p-3 rounded-xl leading-relaxed">
+            <li>Safari alt menüsünden <strong>Paylaş &gt; Ana Ekrana Ekle</strong> seçeneğiyle iPhone ana ekranınıza ekleyin.</li>
+            <li>Ödev kartındaki <strong>"Sabah Bildirimi"</strong> butonuna dokunup takvim etkinliğini onayladığınızda teslim günü sabah <strong>07:30</strong>'da (15 dk önce ve tam saatinde) kilit ekranınızda alarm alırsınız.</li>
+          </ol>
+        </div>
+
+        <!-- Tüm Verileri Sıfırla -->
+        <div class="ios-card overflow-hidden">
+          <button onclick="confirmClearAllData()" class="w-full p-4 flex items-center justify-between text-left hover:bg-rose-50/50 active:bg-rose-50 transition-colors">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-rose-600">Tüm Verileri Temizle / Sıfırla</p>
+                <p class="text-xs text-gray-500">Örnek veriler dahil tüm kayıtları silerek sıfırdan başla</p>
+              </div>
+            </div>
+          </button>
+        </div>
+      `;
+    }
+
+    function setReportClassFilter(val) {
+      state.reportClassFilter = val;
+      renderApp();
+    }
+
+    /**
+     * 11. MODAL YÖNETİMİ (YENİ ÖDEV, ÖĞRENCİ DÜZENLE, SINIF/ÖĞRENCİ EKLE, DETAY)
+     */
+    function openModal(innerHtml) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const container = document.getElementById('modal-container');
+      container.innerHTML = innerHtml;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      backdrop.classList.add('hidden');
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === 'modal-backdrop') {
+        closeModal();
+      }
+    }
+
+    // YENİ ÖDEV OLUŞTURMA MODALI
+    function openNewAssignmentModal() {
+      if (state.classes.length === 0) {
+        showToast('Önce en az bir sınıf oluşturmalısınız.', 'error');
+        switchTab('students');
+        openAddClassModal();
+        return;
+      }
+
+      const classOptions = state.classes.map(c =>
+        `<option value="${c.id}" ${c.id === state.selectedStudentClassId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      const html = `
+        <div class="bg-white px-4 pt-4 pb-3 border-b border-gray-200 flex items-center justify-between shrink-0">
+          <h2 class="text-base font-bold text-gray-900">Yeni Ödev Ver</h2>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <form onsubmit="handleCreateAssignment(event)" class="p-4 space-y-4 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Sınıf Seçin</label>
+            <select id="asg-class" required class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500">
+              ${classOptions}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Ödev Başlığı / Konusu</label>
+            <input id="asg-title" type="text" required placeholder="Örn: Matematik Test Kitabı Sayfa 30-34"
+              class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-3 text-sm font-medium text-gray-900 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Teslim Tarihi</label>
+              <input id="asg-due" type="date" required value="${getRelativeDateStr(1)}"
+                class="w-full bg-white border border-gray-200 rounded-xl px-3 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Sabah Bildirim Saati</label>
+              <input id="asg-time" type="time" required value="07:30"
+                class="w-full bg-white border border-gray-200 rounded-xl px-3 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Açıklama / Not (İsteğe Bağlı)</label>
+            <textarea id="asg-desc" rows="2" placeholder="Örn: Çözümler deftere yapılacak..."
+              class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-blue-500"></textarea>
+          </div>
+
+          <label class="flex items-center gap-3 bg-indigo-50/80 border border-indigo-100 p-3 rounded-2xl cursor-pointer">
+            <input id="asg-auto-ics" type="checkbox" checked class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500" />
+            <div class="text-xs">
+              <p class="font-bold text-indigo-950">iPhone Takvim Sabah Bildirimi Oluştur</p>
+              <p class="text-indigo-700/80">Kaydettikten hemen sonra teslim günü sabah bildirimi indirilir.</p>
+            </div>
+          </label>
+
+          <button type="submit" class="tap-scale w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm">
+            Ödevi Kaydet
+          </button>
+        </form>
+      `;
+
+      openModal(html);
+    }
+
+    function handleCreateAssignment(e) {
+      e.preventDefault();
+      const classId = document.getElementById('asg-class').value;
+      const title = document.getElementById('asg-title').value.trim();
+      const dueDate = document.getElementById('asg-due').value;
+      const notifyTime = document.getElementById('asg-time').value || '07:30';
+      const description = document.getElementById('asg-desc').value.trim();
+      const autoIcs = document.getElementById('asg-auto-ics').checked;
+
+      if (!title || !dueDate) return;
+
+      const newAsg = {
+        id: uid('asg'),
+        classId,
+        title,
+        description,
+        dueDate,
+        notifyTime,
+        createdAt: new Date().toISOString(),
+        records: {}
+      };
+
+      state.assignments.unshift(newAsg);
+      state.selectedCheckAssignmentId = newAsg.id;
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Ödev başarıyla oluşturuldu!', 'success');
+
+      if (autoIcs) {
+        setTimeout(() => downloadMorningAlarmICS(newAsg.id), 350);
+      }
+    }
+
+    // ÖĞRENCİ BİLGİLERİNİ DÜZENLEME MODALI (GEÇMİŞ KAYITLARI KORUR)
+    function openEditStudentModal(studentId) {
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+
+      const classOptions = state.classes.map(c =>
+        `<option value="${c.id}" ${c.id === stu.classId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      const html = `
+        <div class="bg-white px-4 pt-4 pb-3 border-b border-gray-200 flex items-center justify-between shrink-0">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Öğrenci Kaydı</p>
+            <h2 class="text-base font-bold text-gray-900">Öğrenci Bilgilerini Düzenle</h2>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <form onsubmit="handleUpdateStudent(event, '${stu.id}')" class="p-4 space-y-4 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Ad Soyad <span class="text-rose-500">*</span></label>
+            <input id="edit-stu-name" type="text" required value="${escapeHtml(stu.name)}" placeholder="Öğrencinin adı ve soyadı"
+              class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Okul Numarası</label>
+              <input id="edit-stu-number" type="text" inputmode="numeric" value="${escapeHtml(stu.number || '')}" placeholder="Örn: 104"
+                class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Sınıfı</label>
+              <select id="edit-stu-class" class="w-full bg-white border border-gray-200 rounded-xl px-3 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500">
+                ${classOptions}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Veli Telefonu / Özel Not</label>
+            <textarea id="edit-stu-note" rows="2" placeholder="Örn: Veli Tel: 0532 000 00 00 veya özel takip notu..."
+              class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-blue-500">${escapeHtml(stu.note || '')}</textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" onclick="closeModal()" class="tap-scale py-3.5 rounded-2xl bg-gray-200/80 text-gray-700 font-bold text-sm">
+              Vazgeç
+            </button>
+            <button type="submit" class="tap-scale py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm">
+              Değişiklikleri Kaydet
+            </button>
+          </div>
+        </form>
+      `;
+
+      openModal(html);
+    }
+
+    function handleUpdateStudent(e, studentId) {
+      e.preventDefault();
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+
+      const newName = document.getElementById('edit-stu-name').value.trim();
+      const newNumber = document.getElementById('edit-stu-number').value.trim();
+      const newClassId = document.getElementById('edit-stu-class').value;
+      const newNote = document.getElementById('edit-stu-note').value.trim();
+
+      if (!newName) {
+        showToast('Öğrenci adı boş bırakılamaz.', 'error');
+        return;
+      }
+
+      // Geçmiş ödev kayıtları studentId üzerinden eşleştiği için tüm kayıtları otomatik korunur
+      stu.name = newName;
+      stu.number = newNumber;
+      stu.classId = newClassId;
+      stu.note = newNote;
+
+      if (state.selectedStudentClassId !== newClassId) {
+        state.selectedStudentClassId = newClassId;
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Öğrenci bilgileri güncellendi.', 'success');
+    }
+
+    // SINIF EKLEME MODALI
+    function openAddClassModal() {
+      const html = `
+        <div class="bg-white px-4 pt-4 pb-3 border-b border-gray-200 flex items-center justify-between">
+          <h2 class="text-base font-bold text-gray-900">Yeni Sınıf Ekle</h2>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <form onsubmit="handleCreateClass(event)" class="p-4 space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Sınıf Adı</label>
+            <input id="new-class-name" type="text" required placeholder="Örn: 7-B veya 8-A"
+              class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-3 text-sm font-semibold text-gray-900 focus:outline-none focus:border-blue-500" />
+          </div>
+          <button type="submit" class="tap-scale w-full py-3.5 rounded-2xl bg-blue-600 text-white font-bold text-sm">
+            Sınıfı Oluştur
+          </button>
+        </form>
+      `;
+      openModal(html);
+      setTimeout(() => document.getElementById('new-class-name')?.focus(), 100);
+    }
+
+    function handleCreateClass(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-class-name').value.trim();
+      if (!name) return;
+
+      const newClass = { id: uid('cls'), name };
+      state.classes.push(newClass);
+      state.selectedStudentClassId = newClass.id;
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`"${name}" sınıfı eklendi.`, 'success');
+    }
+
+    // ÖĞRENCİ EKLEME MODALI (TEKLİ VEYA TOPLU LİSTE)
+    function openAddStudentsModal(classId) {
+      const cls = state.classes.find(c => c.id === classId);
+      if (!cls) return;
+
+      const html = `
+        <div class="bg-white px-4 pt-4 pb-3 border-b border-gray-200 flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-blue-600">${escapeHtml(cls.name)} Sınıfı</span>
+            <h2 class="text-base font-bold text-gray-900">Öğrenci Ekle</h2>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <form onsubmit="handleAddStudents(event, '${classId}')" class="p-4 space-y-4 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 uppercase mb-1.5">Öğrenci İsim Listesi (Her Satıra Bir Öğrenci)</label>
+            <textarea id="bulk-students-input" rows="7" required
+              placeholder="Örnek kullanım:&#10;101 Ali Veli&#10;102 Ayşe Yılmaz&#10;Mehmet Demir"
+              class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-3 text-sm text-gray-900 focus:outline-none focus:border-blue-500 leading-relaxed"></textarea>
+            <p class="text-[11px] text-gray-500 mt-1.5">İpucu: Satır başına okul numarası yazarsanız (örn. <strong>105 Zeynep Ak</strong>) numara otomatik ayrıştırılır.</p>
+          </div>
+
+          <button type="submit" class="tap-scale w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+            Listeyi Sınıfa Ekle
+          </button>
+        </form>
+      `;
+      openModal(html);
+      setTimeout(() => document.getElementById('bulk-students-input')?.focus(), 100);
+    }
+
+    function handleAddStudents(e, classId) {
+      e.preventDefault();
+      const rawText = document.getElementById('bulk-students-input').value;
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      if (lines.length === 0) return;
+
+      let addedCount = 0;
+      lines.forEach(line => {
+        const match = line.match(/^(\d+)[\s\-.)]+(.+)$/);
+        let number = '';
+        let name = line;
+
+        if (match) {
+          number = match[1];
+          name = match[2].trim();
+        }
+
+        state.students.push({
+          id: uid('stu'),
+          classId,
+          name,
+          number,
+          note: ''
+        });
+        addedCount++;
+      });
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`${addedCount} öğrenci sınıfa eklendi!`, 'success');
+    }
+
+    // ÖĞRENCİ DETAY VE ÖDEV GEÇMİŞİ MODALI
+    function openStudentDetailModal(studentId) {
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      const cls = state.classes.find(c => c.id === stu.classId);
+      const classAssignments = state.assignments.filter(a => a.classId === stu.classId);
+      const sStats = getStudentStats(stu.id, stu.classId);
+
+      const historyItems = classAssignments.map(asg => {
+        const rec = asg.records?.[stu.id];
+        const cfg = STATUS_CONFIG.find(c => c.key === rec?.status);
+        const badgeText = cfg ? cfg.label : 'Bekliyor';
+        const badgeClass = cfg ? cfg.badgeClass : 'bg-gray-100 text-gray-600';
+
+        return `
+          <div class="bg-white p-3 rounded-xl border border-gray-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-gray-900 truncate">${escapeHtml(asg.title)}</p>
+              <p class="text-[11px] text-gray-400">${formatTurkishDate(asg.dueDate)}</p>
+              ${rec?.note ? `<p class="text-[11px] text-blue-600 mt-0.5">Not: ${escapeHtml(rec.note)}</p>` : ''}
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${badgeClass}">${badgeText}</span>
+          </div>
+        `;
+      }).join('');
+
+      const html = `
+        <div class="bg-white px-4 pt-4 pb-3 border-b border-gray-200 flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-blue-600">${cls ? escapeHtml(cls.name) : ''} ${stu.number ? '• No: ' + escapeHtml(stu.number) : ''}</span>
+            <h2 class="text-lg font-bold text-gray-900">${escapeHtml(stu.name)}</h2>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <div class="p-4 space-y-4 overflow-y-auto flex-1">
+          ${stu.note ? `
+            <div class="bg-blue-50/70 border border-blue-100 p-3 rounded-2xl text-xs text-blue-900">
+              <span class="font-bold">Öğrenci / Veli Notu:</span> ${escapeHtml(stu.note)}
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-5 gap-1.5 text-center">
+            ${STATUS_CONFIG.map(cfg => `
+              <div class="${cfg.boxBg} p-2 rounded-2xl">
+                <div class="text-base font-extrabold ${cfg.textColor}">${sStats[cfg.key]}</div>
+                <div class="text-[10px] font-bold ${cfg.textColor} truncate">${cfg.label}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="text-xs font-bold uppercase text-gray-500">Ödev Geçmişi (${classAssignments.length})</h3>
+            ${historyItems || '<p class="text-xs text-gray-400">Bu sınıfa ait ödev kaydı yok.</p>'}
+          </div>
+        </div>
+
+        <div class="bg-white p-3.5 border-t border-gray-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button onclick="openEditStudentModal('${stu.id}')" class="py-2.5 px-4 rounded-xl bg-blue-50 text-blue-600 text-xs font-bold">
+              Bilgileri Düzenle
+            </button>
+            <button onclick="confirmDeleteStudent('${stu.id}')" class="py-2.5 px-3.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">
+              Sil
+            </button>
+          </div>
+          <button onclick="closeModal()" class="py-2.5 px-5 rounded-xl bg-gray-900 text-white text-xs font-bold">
+            Kapat
+          </button>
+        </div>
+      `;
+      openModal(html);
+    }
+
+    /**
+     * 12. ÖZEL ONAY PENCERELERİ (confirm() YERİNE)
+     */
+    function openConfirmDialog({ title, message, confirmText = 'Sil', onConfirm }) {
+      const html = `
+        <div class="p-5 text-center space-y-3">
+          <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl font-bold">!</div>
+          <h3 class="text-base font-bold text-gray-900">${escapeHtml(title)}</h3>
+          <p class="text-xs text-gray-500 leading-relaxed">${escapeHtml(message)}</p>
+          <div class="grid grid-cols-2 gap-2.5 pt-2">
+            <button onclick="closeModal()" class="py-3 rounded-xl bg-gray-200/80 text-gray-800 text-xs font-bold">Vazgeç</button>
+            <button id="confirm-dialog-yes" class="py-3 rounded-xl bg-rose-600 text-white text-xs font-bold">${escapeHtml(confirmText)}</button>
+          </div>
+        </div>
+      `;
+      openModal(html);
+      document.getElementById('confirm-dialog-yes').onclick = () => {
+        closeModal();
+        onConfirm();
+      };
+    }
+
+    function confirmDeleteAssignment(assignmentId) {
+      openConfirmDialog({
+        title: 'Ödev Silinsin mi?',
+        message: 'Bu ödev ve işaretlenen tüm öğrenci kayıtları kalıcı olarak silinecektir.',
+        confirmText: 'Ödevi Sil',
+        onConfirm: () => {
+          state.assignments = state.assignments.filter(a => a.id !== assignmentId);
+          saveState();
+          renderApp();
+          showToast('Ödev silindi.', 'info');
+        }
+      });
+    }
+
+    function confirmDeleteClass(classId) {
+      const cls = state.classes.find(c => c.id === classId);
+      openConfirmDialog({
+        title: `${cls ? cls.name : 'Sınıf'} Silinsin mi?`,
+        message: 'Bu sınıfa ait tüm öğrenciler ve ödev kayıtları da silinecektir.',
+        confirmText: 'Sınıfı Sil',
+        onConfirm: () => {
+          state.classes = state.classes.filter(c => c.id !== classId);
+          state.students = state.students.filter(s => s.classId !== classId);
+          state.assignments = state.assignments.filter(a => a.classId !== classId);
+          state.selectedStudentClassId = state.classes[0]?.id || null;
+          saveState();
+          renderApp();
+          showToast('Sınıf ve ilgili kayıtlar silindi.', 'info');
+        }
+      });
+    }
+
+    function confirmDeleteStudent(studentId) {
+      const stu = state.students.find(s => s.id === studentId);
+      openConfirmDialog({
+        title: `${stu ? stu.name : 'Öğrenci'} Silinsin mi?`,
+        message: 'Bu öğrenci listeden kalıcı olarak kaldırılacaktır.',
+        confirmText: 'Öğrenciyi Sil',
+        onConfirm: () => {
+          state.students = state.students.filter(s => s.id !== studentId);
+          saveState();
+          renderApp();
+          showToast('Öğrenci silindi.', 'info');
+        }
+      });
+    }
+
+    function confirmClearAllData() {
+      openConfirmDialog({
+        title: 'Tüm Veriler Sıfırlansın mı?',
+        message: 'Örnek veriler dahil kayıtlı tüm sınıflar, öğrenciler ve ödevler silinecektir.',
+        confirmText: 'Tümünü Sil',
+        onConfirm: () => {
+          state.classes = [];
+          state.students = [];
+          state.assignments = [];
+          state.selectedStudentClassId = null;
+          state.selectedCheckAssignmentId = null;
+          saveState();
+          renderApp();
+          showToast('Tüm veriler temizlendi.', 'info');
+        }
+      });
+    }
+
+    /**
+     * 13. CSV EXCEL DIŞA AKTARMA VE JSON YEDEKLEME
+     */
+    function exportCSV() {
+      if (state.assignments.length === 0 || state.students.length === 0) {
+        showToast('Dışa aktarılacak ödev veya öğrenci kaydı bulunamadı.', 'error');
+        return;
+      }
+
+      const statusLabels = {
+        done: 'Yaptı',
+        late: 'Geç Yaptı',
+        partial: 'Eksik',
+        missed: 'Yapmadı',
+        absent: 'Gelmedi'
+      };
+
+      const rows = [['Sınıf', 'Okul No', 'Öğrenci Adı', 'Ödev Başlığı', 'Teslim Tarihi', 'Durum', 'Öğretmen Notu']];
+
+      state.assignments.forEach(asg => {
+        const cls = state.classes.find(c => c.id === asg.classId);
+        const classStudents = state.students.filter(s => s.classId === asg.classId);
+
+        classStudents.forEach(stu => {
+          const rec = asg.records?.[stu.id];
+          const statusTr = statusLabels[rec?.status] || 'Kontrol Edilmedi';
+
+          rows.push([
+            cls ? cls.name : '',
+            stu.number || '',
+            stu.name,
+            asg.title,
+            asg.dueDate,
+            statusTr,
+            rec?.note || ''
+          ]);
+        });
+      });
+
+      const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Odev_Takip_Raporu_${getRelativeDateStr(0)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('CSV raporu indirildi.', 'success');
+    }
+
+    function exportJSONBackup() {
+      const payload = {
+        app: 'OdevTakip',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        data: {
+          classes: state.classes,
+          students: state.students,
+          assignments: state.assignments
+        }
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Odev_Takip_Yedek_${getRelativeDateStr(0)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('Yedek dosyası indirildi.', 'success');
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const data = parsed.data || parsed;
+          if (!Array.isArray(data.classes) || !Array.isArray(data.students) || !Array.isArray(data.assignments)) {
+            throw new Error('Geçersiz yedek formatı');
+          }
+
+          state.classes = data.classes;
+          state.students = data.students;
+          state.assignments = data.assignments;
+          state.selectedStudentClassId = state.classes[0]?.id || null;
+          state.selectedCheckAssignmentId = state.assignments[0]?.id || null;
+          saveState();
+          renderApp();
+          showToast('Yedek başarıyla geri yüklendi!', 'success');
+        } catch (err) {
+          showToast('Yedek dosyası okunamadı. Lütfen geçerli bir .json dosyası seçin.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // UYGULAMAYI BAŞLAT
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderApp();
+    });
+  </script>
+</body>
+</html>
